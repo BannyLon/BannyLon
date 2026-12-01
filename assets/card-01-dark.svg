@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="320" viewBox="0 0 400 320" role="img" aria-label="DifyAIA">
+<style>
+.pulse{transform-box:fill-box;transform-origin:center;animation:p 2.4s ease-in-out infinite}
+@keyframes p{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.6)}}
+</style>
+<rect x=".5" y=".5" width="399" height="319" rx="20" fill="#0b0b0e" stroke="#24242b"/>
+<circle class="pulse" cx="30" cy="40" r="4" fill="#FF8A1F"/>
+<text x="42" y="45" font-family="'SF Mono','JetBrains Mono',Menlo,Consolas,monospace" font-size="14" fill="#FF8A1F">No.01</text>
+<text x="376" y="45" text-anchor="end" font-family="'SF Mono','JetBrains Mono',Menlo,Consolas,monospace" font-size="11" letter-spacing="1.5" fill="#8b8b95">DIFY · WORKFLOW DSL</text>
+<text x="24" y="172" font-family="'Noto Serif SC','Source Han Serif SC','Songti SC','STSong',serif" font-size="92" font-weight="700" fill="#f5efe6">2.7k<tspan dx="10" font-size="20" font-weight="400" fill="#FF8A1F">★ stars</tspan></text>
+<line x1="24" y1="212" x2="376" y2="212" stroke="#24242b"/>
+<text x="24" y="254" font-family="'Noto Serif SC','Source Han Serif SC','Songti SC','STSong',serif" font-size="26" font-weight="700" fill="#f5efe6">DifyAIA</text>
+<text x="24" y="286" font-family="'SF Mono','JetBrains Mono',Menlo,Consolas,monospace" font-size="14" fill="#8b8b95">Dify 工作流 DSL</text>
+<text x="376" y="256" text-anchor="end" font-family="'SF Mono','JetBrains Mono',Menlo,Consolas,monospace" font-size="24" fill="#FF8A1F">↗</text>
+</svg>

@@ -1,0 +1,55 @@
+name: 🕯 light a lamp
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  light:
+    if: startsWith(github.event.issue.title, 'light')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Light & push (with retry)
+        env:
+          LOGIN: ${{ github.event.issue.user.login }}
+          BODY: ${{ github.event.issue.body }}
+          STATUS_FILE: /tmp/light.json
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          git config user.name "banny-lamp-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4 5; do
+            git fetch origin "$BRANCH"
+            git reset --hard "origin/$BRANCH"
+            python scripts/light.py
+            git add data assets
+            if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+            git commit -m "🕯 @$LOGIN lit a lamp"
+            if git push origin "HEAD:$BRANCH"; then exit 0; fi
+            sleep $((RANDOM % 8 + 3))
+          done
+          exit 1
+
+      - name: Reply & close
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const s = JSON.parse(fs.readFileSync('/tmp/light.json', 'utf8'));
+            const body = s.status === 'new'
+              ? `🕯 你点亮了第 **${s.index}** 盏灯。\n\n从这一刻起，你是 Banny 的一部分了。几分钟后回到主页，就能看见它在闪。\n\n—— 嗯呢。`
+              : `🕯 你的那盏灯一直亮着（第 **${s.index}** 盏）。谢谢你又回来看看。\n\n—— 嗯呢。`;
+            await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body });
+            await github.rest.issues.update({ ...context.repo, issue_number: context.issue.number, state: 'closed', state_reason: 'completed' });

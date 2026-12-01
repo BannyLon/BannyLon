@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="140" viewBox="0 0 1200 140" role="img" aria-label="你不是一个人在发光。">
+<style>
+.ring{transform-box:fill-box;transform-origin:center;animation:r 3s ease-out infinite}
+.ring2{animation-delay:1.5s}
+@keyframes r{from{transform:scale(1);opacity:.8}to{transform:scale(6);opacity:0}}
+</style>
+<circle class="ring" cx="600" cy="44" r="5" fill="none" stroke="#FF8A1F" vector-effect="non-scaling-stroke"/>
+<circle class="ring ring2" cx="600" cy="44" r="5" fill="none" stroke="#FF8A1F" vector-effect="non-scaling-stroke"/>
+<circle cx="600" cy="44" r="5" fill="#FF8A1F"/>
+<text x="600" y="98" text-anchor="middle" font-family="'Noto Serif SC','Source Han Serif SC','Songti SC','STSong',serif" font-size="20" fill="#1a1714">你不是一个人在发光。</text>
+<text x="600" y="124" text-anchor="middle" font-family="'SF Mono','JetBrains Mono',Menlo,Consolas,monospace" font-size="11" letter-spacing="3" fill="#8a8178">BANNY · SINCE THE FIRST DIAL-UP TONE</text>
+</svg>
