@@ -39,7 +39,14 @@ CONTACTS = [
     ("mail", "MAIL", "bannylon7@gmail.com"),
     ("web", "WEB", "agidt.com"),
 ]
-PINGS = ["教育 × AI", "旅游 × AI", "青少年体育 × AI"]
+# (领域, 一句话的想象, 英文小标)。最后一行是留给访客的「下一站」
+PINGS = [
+    ("舞台戏剧", "让幕布落下之后，台词还在黑暗里继续生长。", "ACT"),
+    ("出入旅游", "替每一个出发的人，提前看一眼远方的天气与心事。", "VOYAGE"),
+    ("艺术大展", "让一幅画学会回望，看懂站在它面前的那个人。", "GALLERY"),
+    ("亲子体育", "记住孩子第一次跑赢风的样子，也记住你在终点等他。", "PLAY"),
+]
+NEXT = ("下一站", "还没有名字。也许，是你带来的那一个。", "AWAITING")
 LETTER = [
     "如果你读到了这里，你大概也是那种会把别人主页翻到底的人。",
     "我们可能是同一类人：在人群里话很少，在键盘上话很多。",
@@ -202,17 +209,23 @@ def card(c, theme):
 SIGNAL_CSS = """
 .sonar{transform-box:fill-box;transform-origin:center;animation:sonar 3.6s ease-out infinite}
 .s2{animation-delay:1.2s}.s3{animation-delay:2.4s}
-.pk{animation:pk 2.4s cubic-bezier(.5,0,.5,1) infinite}
+.pk{animation:pk 2.6s cubic-bezier(.5,0,.5,1) infinite}
+.wt{animation:wt 2s ease-in-out infinite}
+.row{opacity:0;animation:row 1.4s cubic-bezier(.2,.7,.2,1) forwards}
 @keyframes sonar{from{transform:scale(1);opacity:.7}to{transform:scale(15);opacity:0}}
-@keyframes pk{0%{transform:translateX(0);opacity:0}15%,85%{opacity:1}100%{transform:translateX(296px);opacity:0}}
-""" + REDUCE
+@keyframes pk{0%{transform:translateX(0);opacity:0}15%,85%{opacity:1}100%{transform:translateX(160px);opacity:0}}
+@keyframes wt{0%,100%{opacity:.2}50%{opacity:1}}
+@keyframes row{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.row{opacity:1}}
+"""
 
 
 def signal(theme):
     t = THEMES[theme]
     T, S = t["text"], t["sub"]
-    W, H = 1200, 440
-    ox, oy, tx = 210, 220, 430
+    W, H = 1200, 660
+    ox, oy, tx = 200, 330, 420          # 左侧信号源 / 右侧文字起点
+    lx, lw, rx = 870, 160, 1140         # 点线起点 / 长度 / 右侧对齐线
     parts = [
         f'<radialGradient id="core"><stop offset="0" stop-color="{ORANGE}" stop-opacity=".35"/>'
         f'<stop offset="1" stop-color="{ORANGE}" stop-opacity="0"/></radialGradient>',
@@ -223,28 +236,42 @@ def signal(theme):
                      f'stroke-width="1.2" vector-effect="non-scaling-stroke"/>')
     parts += [
         f'<circle cx="{ox}" cy="{oy}" r="10" fill="{ORANGE}"/>',
-        text("BANNY", ox, oy + 56, 11, "medium", S, track=5, anchor="middle"),
-        text("$  PING  BANNY", tx, 96, 12, "medium", S, track=5),
+        # 名字放到波纹外面，不再和圆环叠在一起
+        text("BANNY", ox, oy + 182, 11, "medium", S, track=5, anchor="middle"),
+        text("$  PING  BANNY  --POETRY", tx, 92, 12, "medium", S, track=5),
     ]
-    for i, name in enumerate(PINGS):
-        y = 158 + i * 58
-        lx = tx + 262
-        parts += [
-            text(name, tx, y, 26, "light", T, track=2),
-            f'<line x1="{lx}" y1="{y - 9}" x2="{lx + 300}" y2="{y - 9}" stroke="{S}" stroke-opacity=".5" '
+    rows = PINGS + [NEXT]
+    for i, (name, poem, en) in enumerate(rows):
+        y = 158 + i * 78
+        wait = i == len(PINGS)
+        g = [
+            runs([(name, 26, "light", S if wait else T), ("× AI", 18, "light", S if wait else ORANGE)],
+                 tx, y, track=14),
+            text(poem, tx, y + 32, 15, "light", S, track=1.5),
+            f'<line x1="{lx}" y1="{y - 9}" x2="{lx + lw}" y2="{y - 9}" stroke="{S}" stroke-opacity=".5" '
             f'stroke-dasharray="1 6" stroke-linecap="round"/>',
-            f'<circle class="pk" cx="{lx}" cy="{y - 9}" r="3" fill="{ORANGE}" style="animation-delay:{i * .6:.1f}s"/>',
-            text(f"seq {i}", lx + 316, y, 11, "medium", S, track=2),
-            text("0.1 ms", W - 60, y, 14, "medium", ORANGE, track=1, anchor="end"),
+            text(en, rx, y + 32, 10, "medium", S, track=4, anchor="end"),
         ]
+        if wait:
+            g += [
+                f'<circle class="wt" cx="{lx + lw / 2}" cy="{y - 9}" r="3.5" fill="{ORANGE}"/>',
+                text("等待回应", rx, y, 14, "light", ORANGE, track=3, anchor="end"),
+            ]
+        else:
+            g += [
+                f'<circle class="pk" cx="{lx}" cy="{y - 9}" r="3" fill="{ORANGE}" '
+                f'style="animation-delay:{i * .5:.1f}s"/>',
+                text("0.1 ms", rx, y, 14, "medium", ORANGE, track=1, anchor="end"),
+            ]
+        parts.append(f'<g class="row" style="animation-delay:{.3 + i * .35:.2f}s">{"".join(g)}</g>')
     parts += [
-        f'<line x1="{tx}" y1="334" x2="{W - 60}" y2="334" stroke="{t["line"]}"/>',
+        f'<line x1="{tx}" y1="548" x2="{rx}" y2="548" stroke="{t["line"]}"/>',
         runs([("孤独，但", 28, "light", T), ("从不失联", 28, "medium", ORANGE), ("。", 28, "light", T)],
-             tx, 392, track=3),
-        text("3 transmitted  ·  3 received  ·  0% packet loss", W - 60, 392, 11, "medium", S,
+             tx, 606, track=3),
+        text("5 transmitted  ·  4 received  ·  1 waiting for you", rx, 606, 11, "medium", S,
              track=2, anchor="end"),
     ]
-    return svg(W, H, "ping banny：教育、旅游、青少年体育 × AI，0% packet loss。孤独，但从不失联。",
+    return svg(W, H, "ping banny：舞台戏剧、出入旅游、艺术大展、亲子体育 × AI，还有一站等你。孤独，但从不失联。",
                "".join(parts), SIGNAL_CSS)
 
 

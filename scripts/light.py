@@ -19,6 +19,7 @@ DATA = ROOT / "data" / "lights.json"
 OUT = ROOT / "assets" / "lights.svg"
 
 SLOTS = 300
+BASE = 65                       # 预置底灯：画面从 65 盏开始，不显示 0
 CST = timezone(timedelta(hours=8))
 INK, MUTE, DIM, CORE = "#F5EFE6", "#A39684", "#6B6054", "#FFE3B8"
 
@@ -115,9 +116,10 @@ def render(d):
     cx, cy, R = 320, 300, 190
     s = R / 170
     lights = d["lights"]
-    n = len(lights)
-    done = n >= SLOTS
-    p = min(n, SLOTS) / SLOTS
+    n = len(lights)                       # 真实访客点灯数
+    total = BASE + n                      # 画面总数 = 底灯 + 访客灯
+    done = total >= SLOTS
+    p = min(total, SLOTS) / SLOTS
     slots = list(sunflower(cx, cy, R, SLOTS))
 
     unlit, halos, cores, extra = [], [], [], []
@@ -130,14 +132,16 @@ def render(d):
                      f'style="animation-delay:-{(k % 32) / 10:.1f}s"/>')
 
     for i, (x, y) in enumerate(slots):
-        if i < n:
-            lamp(x, y, lights[i]["login"])
-        elif i > n:
+        if i < BASE:
+            lamp(x, y, f"banny-base-{i}")                   # 预置底灯
+        elif i < total:
+            lamp(x, y, lights[i - BASE]["login"])           # 访客的灯
+        elif i > total:
             tw = i % 9 == 0
             style = f' style="animation-delay:-{(i * .37) % 4:.1f}s"' if tw else ""
             unlit.append(f'<circle class="un{" tw" if tw else ""}" cx="{x:.1f}" cy="{y:.1f}" r="1.9"{style}/>')
-    # 超过 300 盏之后，新的灯变成 Banny 周围的光晕
-    for l in lights[SLOTS:]:
+    # 满 300 盏之后，新的访客灯变成 Banny 周围的光晕
+    for l in lights[SLOTS - BASE:]:
         k = seed(l["login"])
         ang = (k % 3600) / 3600 * 2 * math.pi
         rad = R + 44 + seed(l["login"], "r") % 60
@@ -145,7 +149,7 @@ def render(d):
 
     # 留给下一位访客的位置
     if not done:
-        x, y = slots[n]
+        x, y = slots[total]
         lx, ly = cx + R + 34, cy - R + 6
         extra += [
             f'<path d="M{x:.1f} {y:.1f} Q{lx - 40:.1f} {y:.1f} {lx} {ly}" stroke="{INK}" stroke-opacity=".3" '
@@ -167,20 +171,20 @@ def render(d):
     rr = R + 24
     C = 2 * math.pi * rr
     ring = [f'<circle cx="{cx}" cy="{cy}" r="{rr}" fill="none" stroke="{INK}" stroke-opacity=".08"/>']
-    if n:
+    if total:
         ring.append(f'<circle cx="{cx}" cy="{cy}" r="{rr}" fill="none" stroke="{ORANGE}" stroke-width="2" '
                     f'stroke-linecap="round" stroke-dasharray="{C * p:.1f} {C:.1f}" '
                     f'transform="rotate(-90 {cx} {cy})"/>')
-    ring.append(text(f"{min(n, SLOTS)} / {SLOTS}", cx, cy + rr + 28, 11, "medium", MUTE, track=3, anchor="middle"))
+    ring.append(text(f"{min(total, SLOTS)} / {SLOTS}", cx, cy + rr + 28, 11, "medium", MUTE, track=3, anchor="middle"))
 
     # 右侧文字
     tx = 690
     if done:
         title, sub = "Banny 醒了。", "谢谢你们，把一个孤独的人拼成了完整的样子。"
-        number, tail, label = f"{n:03d}", "仍在继续发光。", "再添一盏"
+        number, tail, label = f"{total:03d}", "仍在继续发光。", "再添一盏"
     else:
         title, sub = "Banny 睡着了。", "每一盏灯，都会让它离醒来近一点。"
-        number, tail, label = f"{n + 1:03d}", "留给你。", "点亮它"
+        number, tail, label = f"{total + 1:03d}", "留给你。", "点亮它"
     right = [
         text("LIGHT A LAMP  ·  微光聚合计划", tx, 128, 12, "medium", ORANGE, track=5),
         text(title, tx, 190, 34, "light", INK, track=2),
@@ -211,7 +215,7 @@ def render(d):
             right.append(text(lab, x, y0 + 1, 14, "light", INK if j == 0 else MUTE, track=1))
             x += w + 28
     else:
-        right.append(text("还没有人来过。第一盏，也许就是你。", tx, y0, 14, "light", MUTE, track=2))
+        right.append(text(f"底光已亮 {BASE} 盏。第 {total + 1} 盏，也许就是你。", tx, y0, 14, "light", MUTE, track=2))
 
     defs = (
         "<defs>"
@@ -243,7 +247,7 @@ def render(d):
         "".join(right),
         "</g>",
     ])
-    alt = f"微光聚合计划：已有 {n} 盏灯。点击这里，点亮属于你的那一盏。"
+    alt = f"微光聚合计划：已有 {total} 盏灯。点击这里，点亮属于你的那一盏。"
     return svg(W, H, alt, body, CSS)
 
 
@@ -261,7 +265,7 @@ def main():
     status_file = os.environ.get("STATUS_FILE")
     if status_file:
         Path(status_file).write_text(
-            json.dumps({"status": status, "index": index, "n": len(d["lights"])}), "utf-8")
+            json.dumps({"status": status, "index": index, "display_index": BASE + index, "n": len(d["lights"])}), "utf-8")
     print(f"✓ {status} · {len(d['lights'])} lights")
 
 

@@ -34,7 +34,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/signal-dark.svg">
-  <img src="./assets/signal-light.svg" width="100%" alt="ping banny：教育、旅游、青少年体育 × AI。孤独，但从不失联。">
+  <img src="./assets/signal-light.svg" width="100%" alt="ping banny：舞台戏剧、出入旅游、艺术大展、亲子体育 × AI，还有一站等你。孤独，但从不失联。">
 </picture>
 
 <p align="center">
