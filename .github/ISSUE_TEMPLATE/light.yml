@@ -1,0 +1,18 @@
+name: 🕯 点亮一盏灯
+description: 在 Banny 身上，点亮属于你的那一个光点。
+title: "light: 点亮一盏灯"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        你好，路过的人。
+
+        这里有一只由很多微弱光点拼成的 Banny。每个人只能点亮一盏，点亮之后，你会永远留在它身上。
+        300 盏灯之后，Banny 会睁开眼睛。
+
+        直接点下方的 **Create / 提交** 就可以了。
+  - type: input
+    id: msg
+    attributes:
+      label: 想留一句话吗？（可选，最多 24 个字，会显示在主页灯牌上）
+      placeholder: 比如：路过，留一盏灯。

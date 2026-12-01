@@ -94,9 +94,12 @@ def add(d, login, body):
             return "repeat", i + 1
     msg = ""
     for line in (body or "").splitlines():
-        if line.strip():
-            msg = clean(line)
-            break
+        line = line.strip()
+        # 跳过 Issue 表单自动生成的标题行和「未填写」占位
+        if not line or line.startswith("#") or line == "_No response_":
+            continue
+        msg = clean(line)
+        break
     d["lights"].append({
         "login": clean(login, 39),
         "msg": msg,

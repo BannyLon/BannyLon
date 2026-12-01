@@ -32,7 +32,7 @@
 <!-- ═════════ Ⅱ · 聚合 ═════════ -->
 <p align="center"><sub>Ⅱ &nbsp;—&nbsp; 孤独的人，在等你点一盏灯 &nbsp;—&nbsp; LIGHT A LAMP</sub></p>
 
-<a href="https://github.com/BannyLon/BannyLon/issues/new?title=light%3A%20%E7%82%B9%E4%BA%AE%E4%B8%80%E7%9B%8F%E7%81%AF">
+<a href="https://github.com/BannyLon/BannyLon/issues/new?template=light.yml">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/lights-dark.svg">
   <img src="./assets/lights-light.svg" width="100%" alt="微光聚合计划：每位访客都能点亮 Banny 身上的一个光点">
@@ -40,7 +40,7 @@
 </a>
 
 <p align="center">
-  <a href="https://github.com/BannyLon/BannyLon/issues/new?title=light%3A%20%E7%82%B9%E4%BA%AE%E4%B8%80%E7%9B%8F%E7%81%AF"><b>🕯&nbsp; 点亮一盏灯</b></a><br>
+  <a href="https://github.com/BannyLon/BannyLon/issues/new?template=light.yml"><b>🕯&nbsp; 点亮一盏灯</b></a><br>
   <sub>打开后直接提交即可，正文可以留一句话。300 盏灯之后，Banny 会睁开眼睛。</sub>
 </p>
 

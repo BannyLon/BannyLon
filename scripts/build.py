@@ -84,7 +84,7 @@ def hero(theme):
     N, CYCLE = 260, 16
     css, dots = [], []
     for i, (x, y) in enumerate(sunflower(cx, cy, R, N)):
-        sx, sy = rnd.uniform(30, W - 30), rnd.uniform(30, H - 30)
+        sx, sy = rnd.uniform(30, 600), rnd.uniform(30, H - 30)   # 只散在左半边，不压住右侧文字
         dx, dy = sx - x, sy - y                      # 散落时的位置
         wx, wy = dx + rnd.uniform(-40, 40), dy + rnd.uniform(-40, 40)  # 漂浮
         lag = rnd.uniform(0, 10)
