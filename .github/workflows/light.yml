@@ -21,6 +21,15 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Cache fonts
+        uses: actions/cache@v4
+        with:
+          path: .fonts
+          key: source-han-serif-cn-v1
+
+      - name: Install fonttools
+        run: pip install fonttools
+
       - name: Light & push (with retry)
         env:
           LOGIN: ${{ github.event.issue.user.login }}

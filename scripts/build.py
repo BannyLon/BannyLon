@@ -1,29 +1,25 @@
 #!/usr/bin/env python3
 """
-生成 BannyLon 主页的动画 SVG：hero / 作品卡片 / 页脚（深浅色各一套）。
-只依赖 Python 标准库。用法：python scripts/build.py
+生成主页的静态动画 SVG（深浅色两套）。
+用法：pip install fonttools && python scripts/build.py
 """
-import math
 import random
 from pathlib import Path
+
+from kit import ORANGE, ORANGES, measure, runs, sunflower, svg, text
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets"
 
-GOLDEN = math.pi * (3 - math.sqrt(5))
-ORANGE = "#FF8A1F"
-ORANGES = ["#FF8A1F", "#FFA040", "#F26B0F", "#FFB866", "#FF9A2E"]
-SERIF = "'Noto Serif SC','Source Han Serif SC','Songti SC','STSong',serif"
-MONO = "'SF Mono','JetBrains Mono',Menlo,Consolas,monospace"
-
 THEMES = {
-    "dark": {"card": "#0b0b0e", "line": "#24242b", "text": "#f5efe6",
-             "sub": "#8b8b95", "ink": "#141414", "cheek": "#ff5c5c", "glow": 0.22},
-    "light": {"card": "#fbf7f0", "line": "#eadfce", "text": "#1a1714",
-              "sub": "#8a8178", "ink": "#1a1714", "cheek": "#ff6b6b", "glow": 0.28},
+    "dark": {"card": "#0b0b0e", "line": "#26262d", "text": "#f5efe6", "sub": "#8b8b95",
+             "ink": "#141414", "cheek": "#ff5c5c", "glow": 0.22},
+    "light": {"card": "#fbf7f0", "line": "#e9dfcf", "text": "#1a1714", "sub": "#8a8178",
+              "ink": "#1a1714", "cheek": "#ff6b6b", "glow": 0.28},
 }
+SEAL = "#E5530F"
 
-# 作品卡：文案可以随时改
+# ── 文案都在这里，随时可改 ──────────────────────────────
 CARDS = [
     {"no": "01", "tag": "DIFY · WORKFLOW DSL", "big": "2.7k", "unit": "★ stars",
      "title": "DifyAIA", "desc": "Dify 工作流 DSL"},
@@ -32,63 +28,85 @@ CARDS = [
     {"no": "03", "tag": "NOTEBOOKLM · TUTORIAL", "big": "50万+", "unit": "播放",
      "title": "NotebookLM 教程", "desc": "YouTube @NpieAI"},
 ]
+SECTIONS = [
+    ("1", "I", "WORKS", "微弱的人，做了这些事"),
+    ("2", "II", "LIGHT A LAMP", "孤独的人，在等你点一盏灯"),
+    ("3", "III", "PING", "如果你想找到我"),
+]
+CONTACTS = [
+    ("x", "X", "@NpieAI"),
+    ("youtube", "YOUTUBE", "@NpieAI"),
+    ("mail", "MAIL", "bannylon7@gmail.com"),
+    ("web", "WEB", "agidt.com"),
+]
+PINGS = ["教育 × AI", "旅游 × AI", "青少年体育 × AI"]
+LETTER = [
+    "如果你读到了这里，你大概也是那种会把别人主页翻到底的人。",
+    "我们可能是同一类人：在人群里话很少，在键盘上话很多。",
+    "第一代互联网教会我的事其实只有一件——屏幕的两端，都是人。",
+    "所以，如果你也觉得孤独，就往上翻，点一盏灯吧。",
+]
 
+REDUCE = "@media (prefers-reduced-motion:reduce){*{animation:none!important}}"
+
+
+# ── Banny 的脸 ─────────────────────────────────────────
+def banny_face(cx, cy, s, t, extra=""):
+    ex = 42 * s
+    return (
+        f"<g {extra}>"
+        f'<ellipse cx="{cx - 100*s:.1f}" cy="{cy + 52*s:.1f}" rx="{28*s:.1f}" ry="{14*s:.1f}" fill="{t["cheek"]}" opacity=".45"/>'
+        f'<ellipse cx="{cx + 100*s:.1f}" cy="{cy + 52*s:.1f}" rx="{28*s:.1f}" ry="{14*s:.1f}" fill="{t["cheek"]}" opacity=".45"/>'
+        f'<path d="M{cx - 95*s:.1f} {cy - 62*s:.1f} Q{cx:.1f} {cy - 84*s:.1f} {cx + 95*s:.1f} {cy - 62*s:.1f}" '
+        f'stroke="{t["ink"]}" stroke-width="{20*s:.1f}" stroke-linecap="round" fill="none"/>'
+        f'<g class="eyes">'
+        f'<ellipse cx="{cx - ex:.1f}" cy="{cy + 5*s:.1f}" rx="{15*s:.1f}" ry="{32*s:.1f}" fill="{t["ink"]}"/>'
+        f'<ellipse cx="{cx + ex:.1f}" cy="{cy + 5*s:.1f}" rx="{15*s:.1f}" ry="{32*s:.1f}" fill="{t["ink"]}"/>'
+        f'<circle cx="{cx - ex + 4*s:.1f}" cy="{cy - 12*s:.1f}" r="{5*s:.1f}" fill="#fff"/>'
+        f'<circle cx="{cx + ex + 4*s:.1f}" cy="{cy - 12*s:.1f}" r="{5*s:.1f}" fill="#fff"/>'
+        f"</g></g>"
+    )
+
+
+# ── 序章 ───────────────────────────────────────────────
 HERO_CSS = """
 .body{opacity:0;animation:body 16s ease-in-out infinite}
 .face{opacity:0;animation:face 16s ease-in-out infinite}
 .glow{animation:glow 16s ease-in-out infinite}
 .eyes{transform-box:fill-box;transform-origin:center;animation:blink 16s infinite}
-.t{opacity:0;animation:up 1.4s cubic-bezier(.2,.7,.2,1) forwards}
-.t2{animation-delay:.5s}.t3{animation-delay:.9s}.t4{animation-delay:1.6s}
-.t5{animation-delay:2s}.t6{animation-delay:2.6s}
+.t{opacity:0;animation:up 1.6s cubic-bezier(.2,.7,.2,1) forwards}
+.t2{animation-delay:.4s}.t3{animation-delay:.9s}.t4{animation-delay:1.5s}
+.t5{animation-delay:2s}.t6{animation-delay:2.7s}
 @keyframes body{0%,40%{opacity:0}52%,84%{opacity:.92}90%,100%{opacity:0}}
 @keyframes face{0%,46%{opacity:0}54%,83%{opacity:1}88%,100%{opacity:0}}
 @keyframes glow{0%,30%,100%{opacity:.3}55%,84%{opacity:1}}
 @keyframes blink{0%,62%,64%,72%,74%,100%{transform:scaleY(1)}63%,73%{transform:scaleY(.1)}}
-@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}.t,.body,.face{opacity:1}}
 """
 
 
-def sunflower(cx, cy, radius, n):
-    """向日葵螺旋：在圆内均匀撒 n 个点，从圆心向外排列。"""
-    for i in range(n):
-        r = radius * math.sqrt((i + 0.5) / n)
-        a = i * GOLDEN
-        yield cx + r * math.cos(a), cy + r * math.sin(a)
-
-
-def banny_face(cx, cy, s, t, extra=""):
-    """Banny 的脸：一字眉、两只竖眼、两团腮红。s 为缩放（半径 170 时 s=1）。"""
-    ex = 42 * s
-    return f"""
-  <g {extra}>
-    <ellipse cx="{cx - 100*s:.1f}" cy="{cy + 52*s:.1f}" rx="{28*s:.1f}" ry="{14*s:.1f}" fill="{t['cheek']}" opacity=".45"/>
-    <ellipse cx="{cx + 100*s:.1f}" cy="{cy + 52*s:.1f}" rx="{28*s:.1f}" ry="{14*s:.1f}" fill="{t['cheek']}" opacity=".45"/>
-    <path d="M{cx - 95*s:.1f} {cy - 62*s:.1f} Q{cx:.1f} {cy - 84*s:.1f} {cx + 95*s:.1f} {cy - 62*s:.1f}"
-          stroke="{t['ink']}" stroke-width="{20*s:.1f}" stroke-linecap="round" fill="none"/>
-    <g class="eyes">
-      <ellipse cx="{cx - ex:.1f}" cy="{cy + 5*s:.1f}" rx="{15*s:.1f}" ry="{32*s:.1f}" fill="{t['ink']}"/>
-      <ellipse cx="{cx + ex:.1f}" cy="{cy + 5*s:.1f}" rx="{15*s:.1f}" ry="{32*s:.1f}" fill="{t['ink']}"/>
-      <circle cx="{cx - ex + 4*s:.1f}" cy="{cy - 12*s:.1f}" r="{5*s:.1f}" fill="#fff"/>
-      <circle cx="{cx + ex + 4*s:.1f}" cy="{cy - 12*s:.1f}" r="{5*s:.1f}" fill="#fff"/>
-    </g>
-  </g>"""
+def headword(s, x, y, fill, cls):
+    """大标题：Heavy 96px，用一枚橙色圆点代替逗号。"""
+    w = measure(s, 96, "heavy", 4)
+    return (f'<g class="{cls}">{text(s, x, y, 96, "heavy", fill, track=4)}'
+            f'<circle cx="{x + w + 18:.1f}" cy="{y - 9}" r="7" fill="{ORANGE}"/></g>')
 
 
 def hero(theme):
     t = THEMES[theme]
-    rnd = random.Random(1990)          # 固定种子：每次生成的画面一致
+    T, S = t["text"], t["sub"]
+    rnd = random.Random(1990)
     W, H = 1200, 560
-    cx, cy, R = 320, 290, 170
+    cx, cy, R = 300, 280, 170
     N, CYCLE = 260, 16
     css, dots = [], []
     for i, (x, y) in enumerate(sunflower(cx, cy, R, N)):
-        sx, sy = rnd.uniform(30, 600), rnd.uniform(30, H - 30)   # 只散在左半边，不压住右侧文字
-        dx, dy = sx - x, sy - y                      # 散落时的位置
-        wx, wy = dx + rnd.uniform(-40, 40), dy + rnd.uniform(-40, 40)  # 漂浮
+        sx, sy = rnd.uniform(30, 580), rnd.uniform(30, H - 30)   # 只散在左半边
+        dx, dy = sx - x, sy - y
+        wx, wy = dx + rnd.uniform(-40, 40), dy + rnd.uniform(-40, 40)
         lag = rnd.uniform(0, 10)
-        a, b = 14 + lag, 42 + lag                    # 出发 / 抵达（百分比）
+        a, b = 14 + lag, 42 + lag
         css.append(
             f"@keyframes d{i}{{"
             f"0%,{a:.1f}%{{transform:translate({dx:.1f}px,{dy:.1f}px);opacity:.3}}"
@@ -97,84 +115,224 @@ def hero(theme):
             f"100%{{transform:translate({dx:.1f}px,{dy:.1f}px);opacity:.3}}}}"
         )
         dots.append(
-            f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{rnd.uniform(5, 9):.1f}" '
-            f'fill="{rnd.choice(ORANGES)}" '
+            f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{rnd.uniform(5, 9):.1f}" fill="{rnd.choice(ORANGES)}" '
             f'style="animation:d{i} {CYCLE}s cubic-bezier(.7,0,.2,1) infinite"/>'
         )
 
-    face = banny_face(cx, cy, R / 170, t, 'class="face"')
-    tx = 640
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-label="微弱，但有着独特的人生观；孤独，却可以聚合出左右世代的力量。">
-<defs>
-  <clipPath id="clip"><rect width="{W}" height="{H}" rx="28"/></clipPath>
-  <radialGradient id="glowG">
-    <stop offset="0" stop-color="{ORANGE}" stop-opacity="{t['glow']}"/>
-    <stop offset="1" stop-color="{ORANGE}" stop-opacity="0"/>
-  </radialGradient>
-</defs>
-<style>{HERO_CSS}{''.join(css)}</style>
-<g clip-path="url(#clip)">
-  <rect width="{W}" height="{H}" fill="{t['card']}"/>
-  <circle class="glow" cx="{cx}" cy="{cy}" r="340" fill="url(#glowG)"/>
-  <circle class="body" cx="{cx}" cy="{cy}" r="{R - 6}" fill="{ORANGE}"/>
-  {''.join(dots)}
-  {face}
-  <text x="40" y="52" font-family="{MONO}" font-size="12" letter-spacing="3" fill="{t['sub']}">BANNY</text>
-  <text x="{W - 40}" y="52" text-anchor="end" font-family="{MONO}" font-size="12" letter-spacing="3" fill="{t['sub']}">嗯呢AI · AGIDT.COM</text>
-  <text class="t" x="{tx}" y="150" font-family="{MONO}" font-size="13" letter-spacing="4" fill="{ORANGE}">A WEAK SIGNAL · 微光</text>
-  <text class="t t2" x="{tx}" y="222" font-family="{SERIF}" font-size="56" font-weight="700" fill="{t['text']}">微弱，</text>
-  <text class="t t3" x="{tx}" y="268" font-family="{SERIF}" font-size="26" fill="{t['text']}">但有着独特的人生观；</text>
-  <text class="t t4" x="{tx}" y="352" font-family="{SERIF}" font-size="56" font-weight="700" fill="{t['text']}">孤独，</text>
-  <text class="t t5" x="{tx}" y="398" font-family="{SERIF}" font-size="26" fill="{t['text']}">却可以<tspan fill="{ORANGE}" font-weight="700">聚合</tspan>出左右世代的力量。</text>
-  <line class="t t6" x1="{tx}" y1="446" x2="{W - 60}" y2="446" stroke="{t['line']}"/>
-  <text class="t t6" x="{tx}" y="480" font-family="{MONO}" font-size="13" letter-spacing="1" fill="{t['sub']}">第一代互联网原住民 · AI 工作流搭建者 · 嗯呢AI</text>
-  <text x="40" y="{H - 32}" font-family="{MONO}" font-size="12" fill="{t['sub']}">{N} 个微弱的点，聚合成一个 Banny。</text>
-</g>
-</svg>"""
+    tx = 660
+    parts = [
+        "<defs>",
+        f'<clipPath id="clip"><rect width="{W}" height="{H}" rx="28"/></clipPath>',
+        f'<radialGradient id="glowG"><stop offset="0" stop-color="{ORANGE}" stop-opacity="{t["glow"]}"/>'
+        f'<stop offset="1" stop-color="{ORANGE}" stop-opacity="0"/></radialGradient>',
+        "</defs>",
+        '<g clip-path="url(#clip)">',
+        f'<rect width="{W}" height="{H}" fill="{t["card"]}"/>',
+        f'<circle class="glow" cx="{cx}" cy="{cy}" r="340" fill="url(#glowG)"/>',
+        f'<circle class="body" cx="{cx}" cy="{cy}" r="{R - 6}" fill="{ORANGE}"/>',
+        "".join(dots),
+        banny_face(cx, cy, R / 170, t, 'class="face"'),
+        text("BANNY", 48, 60, 12, "medium", S, track=5),
+        text("嗯呢AI  ·  AGIDT.COM", W - 48, 60, 12, "medium", S, track=4, anchor="end"),
+        text("A WEAK SIGNAL  ·  微光", tx + 2, 126, 13, "medium", ORANGE, track=5, cls="t"),
+        headword("微弱", tx, 232, T, "t t2"),
+        text("但有着独特的人生观；", tx + 4, 282, 26, "light", T, track=3, cls="t t3"),
+        headword("孤独", tx, 392, T, "t t4"),
+        runs([("却可以", 26, "light", T), ("聚合", 26, "heavy", ORANGE),
+              ("出左右世代的力量。", 26, "light", T)], tx + 4, 442, track=3, cls="t t5"),
+        f'<line class="t t6" x1="{tx + 2}" y1="484" x2="{W - 60}" y2="484" stroke="{t["line"]}"/>',
+        text("第一代互联网原住民   ·   AI 工作流搭建者   ·   嗯呢AI", tx + 2, 516, 13, "regular", S,
+             track=2, cls="t t6"),
+        text("260 个微弱的点，聚合成一个 Banny。", 48, H - 36, 12, "light", S, track=1),
+        "</g>",
+    ]
+    return svg(W, H, "微弱，但有着独特的人生观；孤独，却可以聚合出左右世代的力量。",
+               "".join(parts), HERO_CSS + "".join(css))
+
+
+# ── 分节标题 ───────────────────────────────────────────
+def section(no, en, zh, theme):
+    t = THEMES[theme]
+    W, H = 1200, 112
+    zw = measure(zh, 24, "light", 4)
+    x1, x2 = 600 - zw / 2 - 40, 600 + zw / 2 + 40
+    body = "".join([
+        text(f"{no}  ·  {en}", 600, 36, 12, "medium", ORANGE, track=6, anchor="middle"),
+        text(zh, 600, 84, 24, "light", t["text"], track=4, anchor="middle"),
+        f'<line x1="140" y1="76" x2="{x1:.1f}" y2="76" stroke="{t["line"]}"/>',
+        f'<line x1="{x2:.1f}" y1="76" x2="1060" y2="76" stroke="{t["line"]}"/>',
+        f'<circle cx="{x1:.1f}" cy="76" r="2.5" fill="{ORANGE}"/>',
+        f'<circle cx="{x2:.1f}" cy="76" r="2.5" fill="{ORANGE}"/>',
+    ])
+    return svg(W, H, zh, body)
+
+
+# ── 作品卡 ─────────────────────────────────────────────
+CARD_CSS = """
+.pulse{transform-box:fill-box;transform-origin:center;animation:p 2.4s ease-in-out infinite}
+@keyframes p{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.6)}}
+""" + REDUCE
+
+
+def arrow(x, y, color):
+    return (f'<path d="M{x} {y + 14} L{x + 14} {y} M{x + 4} {y} H{x + 14} V{y + 10}" stroke="{color}" '
+            f'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>')
 
 
 def card(c, theme):
     t = THEMES[theme]
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="400" height="320" viewBox="0 0 400 320" role="img" aria-label="{c['title']}">
-<style>
-.pulse{{transform-box:fill-box;transform-origin:center;animation:p 2.4s ease-in-out infinite}}
-@keyframes p{{0%,100%{{opacity:1;transform:scale(1)}}50%{{opacity:.35;transform:scale(.6)}}}}
-</style>
-<rect x=".5" y=".5" width="399" height="319" rx="20" fill="{t['card']}" stroke="{t['line']}"/>
-<circle class="pulse" cx="30" cy="40" r="4" fill="{ORANGE}"/>
-<text x="42" y="45" font-family="{MONO}" font-size="14" fill="{ORANGE}">No.{c['no']}</text>
-<text x="376" y="45" text-anchor="end" font-family="{MONO}" font-size="11" letter-spacing="1.5" fill="{t['sub']}">{c['tag']}</text>
-<text x="24" y="172" font-family="{SERIF}" font-size="92" font-weight="700" fill="{t['text']}">{c['big']}<tspan dx="10" font-size="20" font-weight="400" fill="{ORANGE}">{c['unit']}</tspan></text>
-<line x1="24" y1="212" x2="376" y2="212" stroke="{t['line']}"/>
-<text x="24" y="254" font-family="{SERIF}" font-size="26" font-weight="700" fill="{t['text']}">{c['title']}</text>
-<text x="24" y="286" font-family="{MONO}" font-size="14" fill="{t['sub']}">{c['desc']}</text>
-<text x="376" y="256" text-anchor="end" font-family="{MONO}" font-size="24" fill="{ORANGE}">↗</text>
-</svg>"""
+    T, S = t["text"], t["sub"]
+    bw = measure(c["big"], 96, "heavy", -2)
+    body = "".join([
+        f'<rect x=".5" y=".5" width="399" height="319" rx="20" fill="{t["card"]}" stroke="{t["line"]}"/>',
+        f'<circle class="pulse" cx="30" cy="42" r="4" fill="{ORANGE}"/>',
+        text("No." + c["no"], 42, 47, 13, "medium", ORANGE, track=1),
+        text(c["tag"], 376, 47, 10, "medium", S, track=2.5, anchor="end"),
+        text(c["big"], 22, 176, 96, "heavy", T, track=-2),
+        text(c["unit"], 22 + bw + 12, 176, 18, "light", ORANGE, track=1),
+        f'<line x1="24" y1="212" x2="376" y2="212" stroke="{t["line"]}"/>',
+        text(c["title"], 24, 256, 26, "medium", T),
+        text(c["desc"], 24, 288, 13, "regular", S, track=1),
+        arrow(360, 238, ORANGE),
+    ])
+    return svg(400, 320, c["title"], body, CARD_CSS)
 
 
-def footer(theme):
+# ── 联络：信号 ─────────────────────────────────────────
+SIGNAL_CSS = """
+.sonar{transform-box:fill-box;transform-origin:center;animation:sonar 3.6s ease-out infinite}
+.s2{animation-delay:1.2s}.s3{animation-delay:2.4s}
+.pk{animation:pk 2.4s cubic-bezier(.5,0,.5,1) infinite}
+@keyframes sonar{from{transform:scale(1);opacity:.7}to{transform:scale(15);opacity:0}}
+@keyframes pk{0%{transform:translateX(0);opacity:0}15%,85%{opacity:1}100%{transform:translateX(296px);opacity:0}}
+""" + REDUCE
+
+
+def signal(theme):
     t = THEMES[theme]
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="140" viewBox="0 0 1200 140" role="img" aria-label="你不是一个人在发光。">
-<style>
-.ring{{transform-box:fill-box;transform-origin:center;animation:r 3s ease-out infinite}}
-.ring2{{animation-delay:1.5s}}
-@keyframes r{{from{{transform:scale(1);opacity:.8}}to{{transform:scale(6);opacity:0}}}}
-</style>
-<circle class="ring" cx="600" cy="44" r="5" fill="none" stroke="{ORANGE}" vector-effect="non-scaling-stroke"/>
-<circle class="ring ring2" cx="600" cy="44" r="5" fill="none" stroke="{ORANGE}" vector-effect="non-scaling-stroke"/>
-<circle cx="600" cy="44" r="5" fill="{ORANGE}"/>
-<text x="600" y="98" text-anchor="middle" font-family="{SERIF}" font-size="20" fill="{t['text']}">你不是一个人在发光。</text>
-<text x="600" y="124" text-anchor="middle" font-family="{MONO}" font-size="11" letter-spacing="3" fill="{t['sub']}">BANNY · SINCE THE FIRST DIAL-UP TONE</text>
-</svg>"""
+    T, S = t["text"], t["sub"]
+    W, H = 1200, 440
+    ox, oy, tx = 210, 220, 430
+    parts = [
+        f'<radialGradient id="core"><stop offset="0" stop-color="{ORANGE}" stop-opacity=".35"/>'
+        f'<stop offset="1" stop-color="{ORANGE}" stop-opacity="0"/></radialGradient>',
+        f'<circle cx="{ox}" cy="{oy}" r="90" fill="url(#core)"/>',
+    ]
+    for k in ("", " s2", " s3"):
+        parts.append(f'<circle class="sonar{k}" cx="{ox}" cy="{oy}" r="10" fill="none" stroke="{ORANGE}" '
+                     f'stroke-width="1.2" vector-effect="non-scaling-stroke"/>')
+    parts += [
+        f'<circle cx="{ox}" cy="{oy}" r="10" fill="{ORANGE}"/>',
+        text("BANNY", ox, oy + 56, 11, "medium", S, track=5, anchor="middle"),
+        text("$  PING  BANNY", tx, 96, 12, "medium", S, track=5),
+    ]
+    for i, name in enumerate(PINGS):
+        y = 158 + i * 58
+        lx = tx + 262
+        parts += [
+            text(name, tx, y, 26, "light", T, track=2),
+            f'<line x1="{lx}" y1="{y - 9}" x2="{lx + 300}" y2="{y - 9}" stroke="{S}" stroke-opacity=".5" '
+            f'stroke-dasharray="1 6" stroke-linecap="round"/>',
+            f'<circle class="pk" cx="{lx}" cy="{y - 9}" r="3" fill="{ORANGE}" style="animation-delay:{i * .6:.1f}s"/>',
+            text(f"seq {i}", lx + 316, y, 11, "medium", S, track=2),
+            text("0.1 ms", W - 60, y, 14, "medium", ORANGE, track=1, anchor="end"),
+        ]
+    parts += [
+        f'<line x1="{tx}" y1="334" x2="{W - 60}" y2="334" stroke="{t["line"]}"/>',
+        runs([("孤独，但", 28, "light", T), ("从不失联", 28, "medium", ORANGE), ("。", 28, "light", T)],
+             tx, 392, track=3),
+        text("3 transmitted  ·  3 received  ·  0% packet loss", W - 60, 392, 11, "medium", S,
+             track=2, anchor="end"),
+    ]
+    return svg(W, H, "ping banny：教育、旅游、青少年体育 × AI，0% packet loss。孤独，但从不失联。",
+               "".join(parts), SIGNAL_CSS)
+
+
+# ── 联络：联系方式胶囊 ─────────────────────────────────
+def contact(label, value, theme):
+    t = THEMES[theme]
+    vx = 44 + measure(label, 10, "medium", 3) + 14
+    body = "".join([
+        f'<rect x=".5" y=".5" width="289" height="71" rx="35.5" fill="{t["card"]}" stroke="{t["line"]}"/>',
+        f'<circle cx="28" cy="36" r="4" fill="{ORANGE}"/>',
+        text(label, 44, 40, 10, "medium", t["sub"], track=3),
+        text(value, vx, 42, 15, "light", t["text"], track=0.5),
+        arrow(254, 29, ORANGE),
+    ])
+    return svg(290, 72, f"{label} {value}", body)
+
+
+# ── 尾声：一封信 ───────────────────────────────────────
+LETTER_CSS = """
+.ln{opacity:0;animation:ln 1.8s ease forwards}
+.ring{transform-box:fill-box;transform-origin:center;animation:r 3.2s ease-out infinite}
+.ring2{animation-delay:1.6s}
+@keyframes ln{to{opacity:1}}
+@keyframes r{from{transform:scale(1);opacity:.8}to{transform:scale(7);opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.ln{opacity:1}}
+"""
+
+
+def seal(x, y):
+    s = 30
+    return (
+        f'<g transform="rotate(-6 {x} {y})">'
+        f'<rect x="{x - s}" y="{y - s}" width="{2 * s}" height="{2 * s}" rx="9" fill="{SEAL}"/>'
+        f'<rect x="{x - s + 4}" y="{y - s + 4}" width="{2 * s - 8}" height="{2 * s - 8}" rx="6" fill="none" '
+        f'stroke="#fff" stroke-opacity=".55"/>'
+        f'<path d="M{x - 15} {y - 8} Q{x} {y - 13} {x + 15} {y - 8}" stroke="#fff" stroke-width="3.5" '
+        f'stroke-linecap="round" fill="none"/>'
+        f'<ellipse cx="{x - 7}" cy="{y + 4}" rx="2.6" ry="5.2" fill="#fff"/>'
+        f'<ellipse cx="{x + 7}" cy="{y + 4}" rx="2.6" ry="5.2" fill="#fff"/>'
+        f"</g>"
+    )
+
+
+def letter(theme):
+    t = THEMES[theme]
+    T, S = t["text"], t["sub"]
+    W, H = 1200, 720
+    parts = [
+        f'<rect x=".5" y=".5" width="{W - 1}" height="{H - 1}" rx="28" fill="{t["card"]}" stroke="{t["line"]}"/>',
+        text("IV  ·  A LETTER", 600, 92, 12, "medium", ORANGE, track=6, anchor="middle"),
+        text("致  把主页翻到底的人", 600, 150, 32, "light", T, track=6, anchor="middle"),
+        f'<line x1="584" y1="182" x2="616" y2="182" stroke="{ORANGE}" stroke-width="2"/>',
+    ]
+    for i, line in enumerate(LETTER):
+        y = 252 + i * 50
+        parts.append(f'<line x1="250" y1="{y + 16}" x2="950" y2="{y + 16}" stroke="{t["line"]}"/>')
+        parts.append(f'<g class="ln" style="animation-delay:{.4 + i * .5:.1f}s">'
+                     f'{text(line, 600, y, 19, "light", T, track=2, anchor="middle")}</g>')
+    parts += [
+        text("嗯呢。", 866, 484, 26, "light", T, track=4, anchor="end"),
+        text("BANNY", 866, 510, 10, "medium", S, track=5, anchor="end"),
+        seal(914, 476),
+        f'<circle class="ring" cx="600" cy="584" r="5" fill="none" stroke="{ORANGE}" vector-effect="non-scaling-stroke"/>',
+        f'<circle class="ring ring2" cx="600" cy="584" r="5" fill="none" stroke="{ORANGE}" vector-effect="non-scaling-stroke"/>',
+        f'<circle cx="600" cy="584" r="5" fill="{ORANGE}"/>',
+        text("你不是一个人在发光。", 600, 640, 20, "light", T, track=5, anchor="middle"),
+        text("BANNY  ·  SINCE THE FIRST DIAL-UP TONE", 600, 674, 10, "medium", S, track=5, anchor="middle"),
+    ]
+    return svg(W, H, "致把主页翻到底的人：屏幕的两端，都是人。你不是一个人在发光。",
+               "".join(parts), LETTER_CSS)
 
 
 def main():
     OUT.mkdir(exist_ok=True)
-    for theme in THEMES:
-        (OUT / f"hero-{theme}.svg").write_text(hero(theme), encoding="utf-8")
-        (OUT / f"footer-{theme}.svg").write_text(footer(theme), encoding="utf-8")
+
+    def write(name, content):
+        (OUT / name).write_text(content, encoding="utf-8")
+
+    for th in THEMES:
+        write(f"hero-{th}.svg", hero(th))
+        for key, no, en, zh in SECTIONS:
+            write(f"section-{key}-{th}.svg", section(no, en, zh, th))
         for c in CARDS:
-            (OUT / f"card-{c['no']}-{theme}.svg").write_text(card(c, theme), encoding="utf-8")
+            write(f"card-{c['no']}-{th}.svg", card(c, th))
+        write(f"signal-{th}.svg", signal(th))
+        for key, label, value in CONTACTS:
+            write(f"contact-{key}-{th}.svg", contact(label, value, th))
+        write(f"letter-{th}.svg", letter(th))
     print("✓ assets generated in", OUT)
 
 

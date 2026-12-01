@@ -5,7 +5,6 @@
 Actions 中：LOGIN=xxx BODY=xxx STATUS_FILE=/tmp/light.json python scripts/light.py
 """
 import hashlib
-import html
 import json
 import math
 import os
@@ -13,31 +12,33 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from kit import ORANGE, ORANGES, measure, runs, sunflower, svg, text
+
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data" / "lights.json"
-ASSETS = ROOT / "assets"
+OUT = ROOT / "assets" / "lights.svg"
 
-SLOTS = 300                                  # 300 盏灯拼完一个 Banny
-GOLDEN = math.pi * (3 - math.sqrt(5))
-ORANGE = "#FF8A1F"
-ORANGES = ["#FF8A1F", "#FFA040", "#F26B0F", "#FFB866", "#FF9A2E"]
-SERIF = "'Noto Serif SC','Source Han Serif SC','Songti SC','STSong',serif"
-MONO = "'SF Mono','JetBrains Mono',Menlo,Consolas,monospace"
+SLOTS = 300
 CST = timezone(timedelta(hours=8))
-
-THEMES = {
-    "dark": {"card": "#0b0b0e", "line": "#24242b", "dim": "#2c2c34", "text": "#f5efe6",
-             "sub": "#8b8b95", "ink": "#141414", "cheek": "#ff5c5c"},
-    "light": {"card": "#fbf7f0", "line": "#eadfce", "dim": "#e0d3bf", "text": "#1a1714",
-              "sub": "#8a8178", "ink": "#1a1714", "cheek": "#ff6b6b"},
-}
+INK, MUTE, DIM, CORE = "#F5EFE6", "#A39684", "#6B6054", "#FFE3B8"
 
 CSS = """
-.lit{animation:tw 5s ease-in-out infinite}
-.ring{transform-box:fill-box;transform-origin:center;animation:ring 2.4s ease-out infinite}
-@keyframes tw{0%,100%{opacity:1}50%{opacity:.55}}
-@keyframes ring{from{transform:scale(1);opacity:.9}to{transform:scale(4);opacity:0}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+.un{fill:#F5EFE6;opacity:.13}
+.tw{animation:tw 4s ease-in-out infinite}
+.fl{animation:fl 3.2s ease-in-out infinite}
+.wait{transform-box:fill-box;transform-origin:center;animation:wait 2.2s ease-out infinite}
+.wait2{animation-delay:1.1s}
+.core{animation:core 2.2s ease-in-out infinite}
+.btn{animation:btn 2.8s ease-in-out infinite}
+.z{opacity:0;animation:z 6s ease-in-out infinite}
+.z2{animation-delay:2s}.z3{animation-delay:4s}
+@keyframes tw{0%,100%{opacity:.08}50%{opacity:.42}}
+@keyframes fl{0%,100%{opacity:1}40%{opacity:.7}60%{opacity:.92}}
+@keyframes wait{from{transform:scale(1);opacity:.9}to{transform:scale(5);opacity:0}}
+@keyframes core{0%,100%{opacity:.35}50%{opacity:1}}
+@keyframes btn{0%,100%{opacity:.3}50%{opacity:.85}}
+@keyframes z{0%{opacity:0;transform:translate(0,0)}20%{opacity:.6}100%{opacity:0;transform:translate(18px,-46px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.z{opacity:.4}}
 """
 
 
@@ -48,32 +49,6 @@ def seed(s, salt=""):
 def clean(s, limit=24):
     s = "".join(ch for ch in (s or "") if ch.isprintable()).strip()
     return s[:limit]
-
-
-def esc(s):
-    return html.escape(s, quote=True)
-
-
-def sunflower(cx, cy, radius, n):
-    for i in range(n):
-        r = radius * math.sqrt((i + 0.5) / n)
-        a = i * GOLDEN
-        yield cx + r * math.cos(a), cy + r * math.sin(a)
-
-
-def banny_face(cx, cy, s, t, extra=""):
-    ex = 42 * s
-    return f"""
-  <g {extra}>
-    <ellipse cx="{cx - 100*s:.1f}" cy="{cy + 52*s:.1f}" rx="{28*s:.1f}" ry="{14*s:.1f}" fill="{t['cheek']}" opacity=".45"/>
-    <ellipse cx="{cx + 100*s:.1f}" cy="{cy + 52*s:.1f}" rx="{28*s:.1f}" ry="{14*s:.1f}" fill="{t['cheek']}" opacity=".45"/>
-    <path d="M{cx - 95*s:.1f} {cy - 62*s:.1f} Q{cx:.1f} {cy - 84*s:.1f} {cx + 95*s:.1f} {cy - 62*s:.1f}"
-          stroke="{t['ink']}" stroke-width="{20*s:.1f}" stroke-linecap="round" fill="none"/>
-    <ellipse cx="{cx - ex:.1f}" cy="{cy + 5*s:.1f}" rx="{15*s:.1f}" ry="{32*s:.1f}" fill="{t['ink']}"/>
-    <ellipse cx="{cx + ex:.1f}" cy="{cy + 5*s:.1f}" rx="{15*s:.1f}" ry="{32*s:.1f}" fill="{t['ink']}"/>
-    <circle cx="{cx - ex + 4*s:.1f}" cy="{cy - 12*s:.1f}" r="{5*s:.1f}" fill="#fff"/>
-    <circle cx="{cx + ex + 4*s:.1f}" cy="{cy - 12*s:.1f}" r="{5*s:.1f}" fill="#fff"/>
-  </g>"""
 
 
 def load():
@@ -100,89 +75,176 @@ def add(d, login, body):
             continue
         msg = clean(line)
         break
-    d["lights"].append({
-        "login": clean(login, 39),
-        "msg": msg,
-        "at": datetime.now(CST).strftime("%Y-%m-%d"),
-    })
+    d["lights"].append({"login": clean(login, 39), "msg": msg,
+                        "at": datetime.now(CST).strftime("%Y-%m-%d")})
     return "new", len(d["lights"])
 
 
-def render(d, theme):
-    t = THEMES[theme]
-    W, H = 1200, 440
-    cx, cy, R = 250, 220, 160
+def sleeping_face(cx, cy, s):
+    ex = 42 * s
+
+    def eye(x):
+        return (f'<path d="M{x - 16*s:.1f} {cy + 6*s:.1f} Q{x:.1f} {cy + 22*s:.1f} {x + 16*s:.1f} {cy + 6*s:.1f}" '
+                f'stroke="{INK}" stroke-opacity=".34" stroke-width="{5*s:.1f}" stroke-linecap="round" fill="none"/>')
+
+    return (
+        f'<path d="M{cx - 95*s:.1f} {cy - 62*s:.1f} Q{cx:.1f} {cy - 84*s:.1f} {cx + 95*s:.1f} {cy - 62*s:.1f}" '
+        f'stroke="{INK}" stroke-opacity=".16" stroke-width="{18*s:.1f}" stroke-linecap="round" fill="none"/>'
+        + eye(cx - ex) + eye(cx + ex)
+        + f'<ellipse cx="{cx - 100*s:.1f}" cy="{cy + 52*s:.1f}" rx="{28*s:.1f}" ry="{14*s:.1f}" fill="#FF8A8A" opacity=".1"/>'
+        + f'<ellipse cx="{cx + 100*s:.1f}" cy="{cy + 52*s:.1f}" rx="{28*s:.1f}" ry="{14*s:.1f}" fill="#FF8A8A" opacity=".1"/>'
+    )
+
+
+def awake_face(cx, cy, s):
+    ex, ink = 42 * s, "#141414"
+    return (
+        f'<ellipse cx="{cx - 100*s:.1f}" cy="{cy + 52*s:.1f}" rx="{28*s:.1f}" ry="{14*s:.1f}" fill="#ff5c5c" opacity=".45"/>'
+        f'<ellipse cx="{cx + 100*s:.1f}" cy="{cy + 52*s:.1f}" rx="{28*s:.1f}" ry="{14*s:.1f}" fill="#ff5c5c" opacity=".45"/>'
+        f'<path d="M{cx - 95*s:.1f} {cy - 62*s:.1f} Q{cx:.1f} {cy - 84*s:.1f} {cx + 95*s:.1f} {cy - 62*s:.1f}" '
+        f'stroke="{ink}" stroke-width="{20*s:.1f}" stroke-linecap="round" fill="none"/>'
+        f'<ellipse cx="{cx - ex:.1f}" cy="{cy + 5*s:.1f}" rx="{15*s:.1f}" ry="{32*s:.1f}" fill="{ink}"/>'
+        f'<ellipse cx="{cx + ex:.1f}" cy="{cy + 5*s:.1f}" rx="{15*s:.1f}" ry="{32*s:.1f}" fill="{ink}"/>'
+        f'<circle cx="{cx - ex + 4*s:.1f}" cy="{cy - 12*s:.1f}" r="{5*s:.1f}" fill="#fff"/>'
+        f'<circle cx="{cx + ex + 4*s:.1f}" cy="{cy - 12*s:.1f}" r="{5*s:.1f}" fill="#fff"/>'
+    )
+
+
+def render(d):
+    W, H = 1200, 600
+    cx, cy, R = 320, 300, 190
+    s = R / 170
     lights = d["lights"]
     n = len(lights)
-    pct = min(100, n * 100 // SLOTS)
     done = n >= SLOTS
+    p = min(n, SLOTS) / SLOTS
     slots = list(sunflower(cx, cy, R, SLOTS))
 
-    el = []
-    # 还没点亮的位置：灰色小点，先描出 Banny 的轮廓
-    for x, y in slots[n:]:
-        el.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.2" fill="{t["dim"]}"/>')
-    if done:
-        el.append(f'<circle cx="{cx}" cy="{cy}" r="{R - 6}" fill="{ORANGE}" opacity=".9"/>')
+    unlit, halos, cores, extra = [], [], [], []
 
-    # 已点亮的灯：从心口向外亮起；超过 300 盏后变成周围的光晕
-    for i, l in enumerate(lights):
+    def lamp(x, y, login, small=False):
+        k = seed(login)
+        halos.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{6 if small else 9}" fill="{ORANGES[k % 5]}"/>')
+        r = (1.8 if small else 2.6) + (k % 12) / 10
+        cores.append(f'<circle class="fl" cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="{CORE}" '
+                     f'style="animation-delay:-{(k % 32) / 10:.1f}s"/>')
+
+    for i, (x, y) in enumerate(slots):
+        if i < n:
+            lamp(x, y, lights[i]["login"])
+        elif i > n:
+            tw = i % 9 == 0
+            style = f' style="animation-delay:-{(i * .37) % 4:.1f}s"' if tw else ""
+            unlit.append(f'<circle class="un{" tw" if tw else ""}" cx="{x:.1f}" cy="{y:.1f}" r="1.9"{style}/>')
+    # 超过 300 盏之后，新的灯变成 Banny 周围的光晕
+    for l in lights[SLOTS:]:
         k = seed(l["login"])
-        color = ORANGES[k % len(ORANGES)]
-        delay = (k % 50) / 10
-        if i < SLOTS:
-            x, y = slots[i]
-            r = 5 + (k % 30) / 10
-        else:
-            ang = (k % 3600) / 3600 * 2 * math.pi
-            rad = R + 16 + seed(l["login"], "r") % 40
-            x, y = cx + rad * math.cos(ang), cy + rad * math.sin(ang)
-            r = 2 + (k % 20) / 10
-        el.append(f'<circle class="lit" cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="{color}" '
-                  f'style="animation-delay:-{delay:.1f}s"/>')
-        if i == n - 1:   # 最新的一盏灯带一圈脉冲
-            el.append(f'<circle class="ring" cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="none" '
-                      f'stroke="{ORANGE}" stroke-width="1.5" vector-effect="non-scaling-stroke"/>')
+        ang = (k % 3600) / 3600 * 2 * math.pi
+        rad = R + 44 + seed(l["login"], "r") % 60
+        lamp(cx + rad * math.cos(ang), cy + rad * math.sin(ang), l["login"], small=True)
 
-    # 脸：未完成时是 10% 的幽灵，300 盏灯后完整显现
-    el.append(banny_face(cx, cy, R / 170, t, f'opacity="{1 if done else 0.1}"'))
+    # 留给下一位访客的位置
+    if not done:
+        x, y = slots[n]
+        lx, ly = cx + R + 34, cy - R + 6
+        extra += [
+            f'<path d="M{x:.1f} {y:.1f} Q{lx - 40:.1f} {y:.1f} {lx} {ly}" stroke="{INK}" stroke-opacity=".3" '
+            f'stroke-dasharray="2 5" fill="none"/>',
+            f'<circle cx="{lx}" cy="{ly}" r="2" fill="{INK}" opacity=".5"/>',
+            text("这一盏，留给你", lx + 10, ly + 5, 14, "light", INK, track=2),
+            f'<circle class="wait" cx="{x:.1f}" cy="{y:.1f}" r="4" fill="none" stroke="{ORANGE}" '
+            f'stroke-width="1.5" vector-effect="non-scaling-stroke"/>',
+            f'<circle class="wait wait2" cx="{x:.1f}" cy="{y:.1f}" r="4" fill="none" stroke="{ORANGE}" '
+            f'stroke-width="1.5" vector-effect="non-scaling-stroke"/>',
+            f'<circle class="core" cx="{x:.1f}" cy="{y:.1f}" r="4" fill="{CORE}"/>',
+        ]
+        zx, zy = cx + R * .62, cy - R * .78
+        for j in range(3):
+            extra.append(f'<g class="z z{j + 1}">'
+                         f'{text("z", zx + 14 * j, zy - 16 * j, 14 + 6 * j, "medium", INK)}</g>')
 
+    # 进度环
+    rr = R + 24
+    C = 2 * math.pi * rr
+    ring = [f'<circle cx="{cx}" cy="{cy}" r="{rr}" fill="none" stroke="{INK}" stroke-opacity=".08"/>']
+    if n:
+        ring.append(f'<circle cx="{cx}" cy="{cy}" r="{rr}" fill="none" stroke="{ORANGE}" stroke-width="2" '
+                    f'stroke-linecap="round" stroke-dasharray="{C * p:.1f} {C:.1f}" '
+                    f'transform="rotate(-90 {cx} {cy})"/>')
+    ring.append(text(f"{min(n, SLOTS)} / {SLOTS}", cx, cy + rr + 28, 11, "medium", MUTE, track=3, anchor="middle"))
+
+    # 右侧文字
+    tx = 690
     if done:
-        headline = "谢谢你们，把一个孤独的人拼成了完整的样子。"
-    elif n == 0:
-        headline = "还没有人来过。你会是第一盏吗？"
+        title, sub = "Banny 醒了。", "谢谢你们，把一个孤独的人拼成了完整的样子。"
+        number, tail, label = f"{n:03d}", "仍在继续发光。", "再添一盏"
     else:
-        headline = "盏微光，已聚合于此。"
+        title, sub = "Banny 睡着了。", "每一盏灯，都会让它离醒来近一点。"
+        number, tail, label = f"{n + 1:03d}", "留给你。", "点亮它"
+    right = [
+        text("LIGHT A LAMP  ·  微光聚合计划", tx, 128, 12, "medium", ORANGE, track=5),
+        text(title, tx, 190, 34, "light", INK, track=2),
+        text(sub, tx, 228, 18, "light", MUTE, track=2),
+        runs([("共" if done else "第", 30, "light", INK), (number, 132, "heavy", "url(#num)"),
+              ("盏", 30, "light", INK)], tx - 4, 372, track=10),
+        text(tail, tx, 420, 28, "light", INK, track=4),
+    ]
+    bx, by, bw, bh = tx, 456, 212, 60
+    right += [
+        f'<rect class="btn" x="{bx}" y="{by}" width="{bw}" height="{bh}" rx="30" fill="{ORANGE}" filter="url(#bloom)"/>',
+        f'<rect x="{bx}" y="{by}" width="{bw}" height="{bh}" rx="30" fill="url(#pill)"/>',
+        text(label, bx + 86, by + 38, 20, "heavy", "#1A0F06", track=6, anchor="middle"),
+        f'<path d="M{bx + 146} {by + 30} h22 m-8 -8 l8 8 l-8 8" stroke="#1A0F06" stroke-width="2.2" '
+        f'stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
+        text("每人一盏  ·  可留一句话", bx + bw + 26, by + 26, 13, "regular", MUTE, track=1),
+        text("点击这张卡片的任意位置", bx + bw + 26, by + 48, 13, "regular", DIM, track=1),
+    ]
+    y0 = 560
+    if lights:
+        right.append(text("最近点亮", tx, y0, 11, "medium", DIM, track=4))
+        x = tx + 84
+        for j, l in enumerate(reversed(lights[-3:])):
+            lab = "@" + l["login"] + (f"「{l['msg']}」" if l.get("msg") else "")
+            w = measure(lab, 14, "light", 1)
+            if x + w > W - 40:
+                break
+            right.append(text(lab, x, y0 + 1, 14, "light", INK if j == 0 else MUTE, track=1))
+            x += w + 28
+    else:
+        right.append(text("还没有人来过。第一盏，也许就是你。", tx, y0, 14, "light", MUTE, track=2))
 
-    tx = 560
-    bar_end = tx + 580 * pct / 100
-    rows = []
-    recent = list(reversed(lights[-4:]))
-    for j, l in enumerate(recent):
-        y = 345 + 24 * j
-        label = "@" + l["login"] + (f"  ·  {l['msg']}" if l.get("msg") else "")
-        color = t["text"] if j == 0 else t["sub"]
-        rows.append(f'<text x="{tx}" y="{y}" font-family="{MONO}" font-size="13" fill="{color}">{esc(label)}</text>')
-        rows.append(f'<text x="1140" y="{y}" text-anchor="end" font-family="{MONO}" font-size="12" fill="{t["sub"]}">{esc(l["at"])}</text>')
-    if not recent:
-        rows.append(f'<text x="{tx}" y="345" font-family="{MONO}" font-size="13" fill="{t["sub"]}">↓ 点击下方链接，点亮第一盏灯</text>')
-
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-label="微光聚合计划：已有 {n} 盏灯">
-<defs><clipPath id="clip"><rect width="{W}" height="{H}" rx="28"/></clipPath></defs>
-<style>{CSS}</style>
-<g clip-path="url(#clip)">
-  <rect width="{W}" height="{H}" fill="{t['card']}"/>
-  {''.join(el)}
-  <text x="{tx}" y="70" font-family="{MONO}" font-size="12" letter-spacing="4" fill="{ORANGE}">LIGHT A LAMP · 微光聚合计划</text>
-  <text x="{tx - 4}" y="205" font-family="{SERIF}" font-size="150" font-weight="700" fill="{t['text']}">{n:04d}</text>
-  <text x="{tx}" y="250" font-family="{SERIF}" font-size="22" fill="{t['text']}">{headline}</text>
-  <text x="{tx}" y="290" font-family="{MONO}" font-size="12" fill="{t['sub']}">BANNY 已被拼出</text>
-  <text x="1140" y="290" text-anchor="end" font-family="{MONO}" font-size="12" fill="{ORANGE}">{pct}%</text>
-  <line x1="{tx}" y1="304" x2="1140" y2="304" stroke="{t['dim']}" stroke-width="2"/>
-  <line x1="{tx}" y1="304" x2="{bar_end:.1f}" y2="304" stroke="{ORANGE}" stroke-width="2"/>
-  {''.join(rows)}
-</g>
-</svg>"""
+    defs = (
+        "<defs>"
+        f'<clipPath id="clip"><rect width="{W}" height="{H}" rx="28"/></clipPath>'
+        '<radialGradient id="night" cx=".27" cy=".5" r=".85"><stop offset="0" stop-color="#2A1D12"/>'
+        '<stop offset=".55" stop-color="#140F0B"/><stop offset="1" stop-color="#0A0806"/></radialGradient>'
+        f'<radialGradient id="warmth"><stop offset="0" stop-color="{ORANGE}"/>'
+        f'<stop offset="1" stop-color="{ORANGE}" stop-opacity="0"/></radialGradient>'
+        '<linearGradient id="num" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFEBCC"/>'
+        f'<stop offset="1" stop-color="{ORANGE}"/></linearGradient>'
+        '<linearGradient id="pill" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFC27A"/>'
+        '<stop offset="1" stop-color="#FF7A12"/></linearGradient>'
+        '<filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4.5"/></filter>'
+        '<filter id="bloom" x="-40%" y="-80%" width="180%" height="260%"><feGaussianBlur stdDeviation="14"/></filter>'
+        "</defs>"
+    )
+    body = "".join([
+        defs,
+        '<g clip-path="url(#clip)">',
+        f'<rect width="{W}" height="{H}" fill="url(#night)"/>',
+        f'<circle cx="{cx}" cy="{cy}" r="{R + 130}" fill="url(#warmth)" opacity="{.05 + .3 * p:.2f}"/>',
+        "".join(ring),
+        "".join(unlit),
+        f'<circle cx="{cx}" cy="{cy}" r="{R - 4}" fill="{ORANGE}" opacity=".9"/>' if done else "",
+        f'<g filter="url(#blur)" opacity=".6">{"".join(halos)}</g>',
+        "".join(cores),
+        awake_face(cx, cy, s) if done else sleeping_face(cx, cy, s),
+        "".join(extra),
+        "".join(right),
+        "</g>",
+    ])
+    alt = f"微光聚合计划：已有 {n} 盏灯。点击这里，点亮属于你的那一盏。"
+    return svg(W, H, alt, body, CSS)
 
 
 def main():
@@ -194,9 +256,8 @@ def main():
             sys.exit("LOGIN is required")
         status, index = add(d, login, os.environ.get("BODY", ""))
     save(d)
-    ASSETS.mkdir(exist_ok=True)
-    for theme in THEMES:
-        (ASSETS / f"lights-{theme}.svg").write_text(render(d, theme), encoding="utf-8")
+    OUT.parent.mkdir(exist_ok=True)
+    OUT.write_text(render(d), encoding="utf-8")
     status_file = os.environ.get("STATUS_FILE")
     if status_file:
         Path(status_file).write_text(
