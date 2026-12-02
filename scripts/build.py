@@ -140,7 +140,7 @@ def hero(theme):
         "".join(dots),
         banny_face(cx, cy, R / 170, t, 'class="face"'),
         text("BANNY", 48, 60, 12, "medium", S, track=5),
-        text("嗯呢AI  ·  AGIDT.COM", W - 48, 60, 12, "medium", S, track=4, anchor="end"),
+        text("嗯哌AI  ·  AGIDT.COM", W - 48, 60, 12, "medium", S, track=4, anchor="end"),
         text("A WEAK SIGNAL  ·  微光", tx + 2, 126, 13, "medium", ORANGE, track=5, cls="t"),
         headword("微弱", tx, 232, T, "t t2"),
         text("但有着独特的人生观；", tx + 4, 282, 26, "light", T, track=3, cls="t t3"),
@@ -148,7 +148,7 @@ def hero(theme):
         runs([("却可以", 26, "light", T), ("聚合", 26, "heavy", ORANGE),
               ("出左右世代的力量。", 26, "light", T)], tx + 4, 442, track=3, cls="t t5"),
         f'<line class="t t6" x1="{tx + 2}" y1="484" x2="{W - 60}" y2="484" stroke="{t["line"]}"/>',
-        text("第一代互联网原住民   ·   AI 工作流搭建者   ·   嗯呢AI", tx + 2, 516, 13, "regular", S,
+        text("第一代互联网原住民   ·   AI 工作流搭建者   ·   嗯哌AI", tx + 2, 516, 13, "regular", S,
              track=2, cls="t t6"),
         text("260 个微弱的点，聚合成一个 Banny。", 48, H - 36, 12, "light", S, track=1),
         "</g>",
@@ -331,7 +331,7 @@ def letter(theme):
         parts.append(f'<g class="ln" style="animation-delay:{.4 + i * .5:.1f}s">'
                      f'{text(line, 600, y, 19, "light", T, track=2, anchor="middle")}</g>')
     parts += [
-        text("嗯呢。", 866, 484, 26, "light", T, track=4, anchor="end"),
+        text("嗯哌。", 866, 484, 26, "light", T, track=4, anchor="end"),
         text("BANNY", 866, 510, 10, "medium", S, track=5, anchor="end"),
         seal(914, 476),
         f'<circle class="ring" cx="600" cy="584" r="5" fill="none" stroke="{ORANGE}" vector-effect="non-scaling-stroke"/>',

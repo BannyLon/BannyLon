@@ -58,7 +58,7 @@ jobs:
             const fs = require('fs');
             const s = JSON.parse(fs.readFileSync('/tmp/light.json', 'utf8'));
             const body = s.status === 'new'
-              ? `🕯 你点亮了第 **${s.display_index}** 盏灯。\n\n从这一刻起，你是 Banny 的一部分了。几分钟后回到主页，就能看见它在闪。\n\n—— 嗯呢。`
-              : `🕯 你的那盏灯一直亮着（第 **${s.display_index}** 盏）。谢谢你又回来看看。\n\n—— 嗯呢。`;
+              ? `🕯 你点亮了第 **${s.display_index}** 盏灯。\n\n从这一刻起，你是 Banny 的一部分了。几分钟后回到主页，就能看见它在闪。\n\n—— 嗯哌。`
+              : `🕯 你的那盏灯一直亮着（第 **${s.display_index}** 盏）。谢谢你又回来看看。\n\n—— 嗯哌。`;
             await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body });
             await github.rest.issues.update({ ...context.repo, issue_number: context.issue.number, state: 'closed', state_reason: 'completed' });
